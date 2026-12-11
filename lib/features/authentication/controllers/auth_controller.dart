@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:vendor_cartify/core/constants/api_constants.dart';
 import 'package:vendor_cartify/core/constants/app_strings.dart';
 import 'package:vendor_cartify/core/routes/routes.dart';
+import 'package:vendor_cartify/data/models/city_model.dart';
 import 'package:vendor_cartify/data/models/vendor_user_model.dart';
 import 'package:vendor_cartify/data/repositories/auth_repository.dart';
 
@@ -9,14 +11,17 @@ class AuthController extends GetxController {
   AuthController({
     required this._authRepository,
     this.autoBootstrap = true,
+    this.allowDemoBypass = ApiConstants.devBypassLogin,
   });
 
   final AuthRepository _authRepository;
   final bool autoBootstrap;
+  final bool allowDemoBypass;
 
   final Rx<VendorUserModel?> currentVendor = Rx<VendorUserModel?>(null);
   final RxBool isCheckingSession = true.obs;
   final RxBool isSubmitting = false.obs;
+  final RxBool isBypassSession = false.obs;
   final RxBool hidePassword = true.obs;
   final RxBool rememberMe = false.obs;
   final RxnString errorMessage = RxnString();
@@ -97,11 +102,25 @@ class AuthController extends GetxController {
         await _authRepository.clearRememberedIdentifier();
       }
 
+      isBypassSession.value = false;
       passwordController.clear();
       currentVendor.value = vendor;
       Get.offAllNamed(Routes.home);
       return true;
     } catch (e) {
+      if (allowDemoBypass) {
+        final identifier = identifierController.text.trim();
+        if (rememberMe.value) {
+          await _authRepository.saveRememberedIdentifier(identifier);
+        } else {
+          await _authRepository.clearRememberedIdentifier();
+        }
+        isBypassSession.value = true;
+        passwordController.clear();
+        currentVendor.value = _buildBypassVendor(identifier);
+        Get.offAllNamed(Routes.home);
+        return true;
+      }
       errorMessage.value = e.toString();
       return false;
     } finally {
@@ -109,10 +128,39 @@ class AuthController extends GetxController {
     }
   }
 
+  VendorUserModel _buildBypassVendor(String identifier) {
+    final isEmail = identifier.contains('@');
+    return VendorUserModel(
+      id: 'dev-bypass-vendor',
+      firstName: 'Demo',
+      lastName: 'Vendor',
+      username: 'dev_vendor',
+      email: isEmail ? identifier : 'vendor@cartify.com',
+      phoneNumber: isEmail ? '9876543210' : identifier,
+      role: 'vendor',
+      isActive: true,
+      isEmailVerified: true,
+      assignedCity: const CityModel(
+        id: 'dev-city-mumbai',
+        name: 'Mumbai',
+        state: 'Maharashtra',
+        country: 'India',
+        code: 'MUM',
+      ),
+      vendorProfile: const VendorProfileModel(
+        businessName: 'FarmToBucket Mumbai Hub',
+        businessAddress: 'Plot 14, APMC Market, Vashi',
+        accountStatus: 'active',
+        commissionRate: 10,
+      ),
+    );
+  }
+
   Future<void> logout() async {
     isSubmitting.value = true;
     try {
       await _authRepository.logout();
+      isBypassSession.value = false;
       currentVendor.value = null;
       sessionNotice.value = null;
       errorMessage.value = null;
@@ -123,6 +171,7 @@ class AuthController extends GetxController {
   }
 
   void handleSessionExpired() {
+    if (isBypassSession.value) return;
     currentVendor.value = null;
     sessionNotice.value = AppStrings.sessionExpiredMessage;
     if (Get.currentRoute != Routes.login) {

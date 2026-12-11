@@ -317,7 +317,7 @@ class _NotificationTile extends StatelessWidget {
       case 'admin_announcement':
       default:
         return (
-          icon: Iconsax.megaphone,
+          icon: Iconsax.notification_bing,
           color: AppColors.darkNavy,
           background: AppColors.surfaceSubtle,
           label: 'Admin Notice',

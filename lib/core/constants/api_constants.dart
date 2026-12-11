@@ -1,16 +1,20 @@
-import 'package:flutter/foundation.dart';
-
 class ApiConstants {
   ApiConstants._();
 
+  /// Temporary development toggle: allows any non-empty number/email and
+  /// password to enter HomeShellScreen if backend login fails or is offline.
+  /// Set to `false` before production release.
+  static const bool devBypassLogin = true;
+
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+  static bool get hasCustomBaseUrl => _envBaseUrl.isNotEmpty;
+
+  static const String androidEmulatorBaseUrl = 'http://10.0.2.2:5000/api/';
 
   static String get baseUrl {
     if (_envBaseUrl.isNotEmpty) {
       return _envBaseUrl.endsWith('/') ? _envBaseUrl : '$_envBaseUrl/';
-    }
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:5000/api/';
     }
     return 'http://localhost:5000/api/';
   }

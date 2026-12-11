@@ -23,8 +23,8 @@ import 'widget_test.dart';
 
 void main() {
   setUp(() {
-    Get.testMode = true;
     Get.reset();
+    Get.testMode = true;
   });
 
   tearDown(() {
@@ -104,8 +104,10 @@ void main() {
                 ];
           return jsonResponseBody({
             'success': true,
-            'data': items,
-            'unreadCount': items.length,
+            'data': {
+              'items': items,
+              'unreadCount': items.length,
+            },
             'pagination': {'total': items.length, 'page': 1, 'totalPages': 1},
           }, 200);
         }
@@ -132,7 +134,7 @@ void main() {
 
       await tester.pumpWidget(
         GetMaterialApp(
-          theme: AppTheme.light,
+          theme: AppTheme.lightTheme,
           home: const NotificationsScreen(),
         ),
       );
@@ -187,7 +189,7 @@ void main() {
             };
             return jsonResponseBody({
               'success': true,
-              'vendor': updatedVendor,
+              'data': {'user': updatedVendor},
             }, 200);
           }
 
@@ -200,7 +202,7 @@ void main() {
           };
           return jsonResponseBody({
             'success': true,
-            'vendor': updatedVendor,
+            'data': {'user': updatedVendor},
           }, 200);
         }
         if (options.path == 'vendor/profile/change-password' &&
@@ -234,7 +236,7 @@ void main() {
 
       await tester.pumpWidget(
         GetMaterialApp(
-          theme: AppTheme.light,
+          theme: AppTheme.lightTheme,
           home: Scaffold(
             body: Obx(
               () => ProfileScreen(
@@ -271,7 +273,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Notification Preferences'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(Switch).first);
+      await tester.tap(find.text('Order Alerts'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save Preferences'));
       await tester.pumpAndSettle();

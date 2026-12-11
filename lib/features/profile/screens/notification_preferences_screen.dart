@@ -144,7 +144,7 @@ class _NotificationPreferencesScreenState
                     onChanged: (v) => setState(() => _adminAnnouncements = v),
                     activeTrackColor: AppColors.primary,
                     secondary: const Icon(
-                      Iconsax.megaphone,
+                      Iconsax.notification_bing,
                       color: AppColors.darkNavy,
                     ),
                     title: const Text(

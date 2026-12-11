@@ -385,4 +385,78 @@ void main() {
       expect(await storage.getToken(), isNull);
     },
   );
+
+  testWidgets(
+    'LoginScreen bypasses invalid login when allowDemoBypass is enabled and stays on HomeShellScreen',
+    (WidgetTester tester) async {
+      final store = InMemorySecureStore();
+      final storage = SecureStorageService(store: store);
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:5000/api/'));
+
+      dio.httpClientAdapter = FakeHttpClientAdapter((options) {
+        if (options.path == 'vendor/auth/login') {
+          return jsonResponseBody(
+            {'success': false, 'message': 'Invalid credentials'},
+            401,
+          );
+        }
+        if (options.path == 'vendor/dashboard') {
+          return jsonResponseBody(
+            {'success': false, 'message': 'Unauthorized'},
+            401,
+          );
+        }
+        return jsonResponseBody({'success': false}, 401);
+      });
+
+      final client = DioClient(storage: storage, dio: dio);
+      final network = NetworkService(client: client);
+      final repo = AuthRepository(
+        api: AuthApiProvider(network: network),
+        storage: storage,
+      );
+      Get.put(
+        DashboardRepository(
+          api: DashboardApiProvider(network: network),
+        ),
+      );
+      Get.put(
+        ProductRepository(
+          api: ProductApiProvider(network: network),
+        ),
+      );
+      Get.put(
+        OrderRepository(
+          api: OrderApiProvider(network: network),
+        ),
+      );
+      Get.put(
+        EarningsRepository(
+          api: EarningsApiProvider(network: network),
+        ),
+      );
+      final authController = Get.put(
+        AuthController(
+          authRepository: repo,
+          autoBootstrap: false,
+          allowDemoBypass: true,
+        ),
+      );
+      client.setOnUnauthorized(authController.handleSessionExpired);
+
+      await tester.pumpWidget(
+        const VendorCartifyApp(initialRoute: Routes.login),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextFormField).at(0), '91234');
+      await tester.enterText(find.byType(TextFormField).at(1), 'abc');
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomeShellScreen), findsOneWidget);
+      expect(authController.isBypassSession.value, isTrue);
+      expect(authController.currentVendor.value?.phoneNumber, '91234');
+    },
+  );
 }
