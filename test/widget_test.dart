@@ -1,0 +1,279 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:vendor_cartify/app.dart';
+import 'package:vendor_cartify/core/network/api_exception.dart';
+import 'package:vendor_cartify/core/network/dio_client.dart';
+import 'package:vendor_cartify/core/network/network_service.dart';
+import 'package:vendor_cartify/core/routes/routes.dart';
+import 'package:vendor_cartify/core/services/secure_storage_service.dart';
+import 'package:vendor_cartify/core/theme/app_colors.dart';
+import 'package:vendor_cartify/core/theme/app_theme.dart';
+import 'package:vendor_cartify/core/utils/validators.dart';
+import 'package:vendor_cartify/data/models/vendor_user_model.dart';
+import 'package:vendor_cartify/data/providers/auth_api_provider.dart';
+import 'package:vendor_cartify/data/repositories/auth_repository.dart';
+import 'package:vendor_cartify/features/authentication/controllers/auth_controller.dart';
+import 'package:vendor_cartify/features/authentication/screens/login_screen.dart';
+import 'package:vendor_cartify/features/dashboard/screens/home_shell_screen.dart';
+
+class InMemorySecureStore implements KeyValueSecureStore {
+  final Map<String, String> _data = {};
+
+  @override
+  Future<void> delete(String key) async => _data.remove(key);
+
+  @override
+  Future<String?> read(String key) async => _data[key];
+
+  @override
+  Future<void> write(String key, String value) async => _data[key] = value;
+}
+
+typedef MockHandler = ResponseBody Function(RequestOptions options);
+
+class FakeHttpClientAdapter implements HttpClientAdapter {
+  FakeHttpClientAdapter(this.handler);
+
+  final MockHandler handler;
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return handler(options);
+  }
+}
+
+ResponseBody jsonResponseBody(Map<String, dynamic> payload, int statusCode) {
+  return ResponseBody.fromString(
+    jsonEncode(payload),
+    statusCode,
+    headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    },
+  );
+}
+
+final Map<String, dynamic> sampleVendorPayload = {
+  'id': 'vendor-1',
+  'firstName': 'Aarav',
+  'lastName': 'Sharma',
+  'username': 'vendor_mumbai',
+  'email': 'vendor@cartify.com',
+  'phoneNumber': '9876543210',
+  'role': 'vendor',
+  'isActive': true,
+  'isEmailVerified': true,
+  'assignedCity': {
+    'id': 'city-1',
+    'name': 'Mumbai',
+    'state': 'Maharashtra',
+    'country': 'India',
+    'code': 'MUM',
+    'isActive': true,
+  },
+  'vendorProfile': {
+    'businessName': 'FarmToBucket Mumbai Hub',
+    'businessAddress': 'Plot 14, APMC Market, Vashi',
+    'businessLogo': '',
+    'accountStatus': 'active',
+    'commissionRate': 10,
+  },
+};
+
+void main() {
+  tearDown(Get.reset);
+
+  test('AppTheme uses the configured business color palette', () {
+    final theme = AppTheme.lightTheme;
+    expect(theme.colorScheme.primary, AppColors.primary);
+    expect(theme.scaffoldBackgroundColor, AppColors.background);
+  });
+
+  test('AppValidators validate email, mobile number, and passwords', () {
+    expect(AppValidators.validateEmailOrPhone(''), isNotNull);
+    expect(AppValidators.validateEmailOrPhone('bad@email'), isNotNull);
+    expect(AppValidators.validateEmailOrPhone('12345'), isNotNull);
+    expect(AppValidators.validateEmailOrPhone('vendor@cartify.com'), isNull);
+    expect(AppValidators.validateEmailOrPhone('9876543210'), isNull);
+    expect(AppValidators.validatePassword('12345'), isNotNull);
+    expect(AppValidators.validatePassword('Vendor@123'), isNull);
+    expect(
+      AppValidators.validateConfirmPassword('Mismatch', 'Vendor@123'),
+      isNotNull,
+    );
+    expect(
+      AppValidators.validateConfirmPassword('Vendor@123', 'Vendor@123'),
+      isNull,
+    );
+  });
+
+  test('VendorUserModel parses assignedCity and vendorProfile', () {
+    final user = VendorUserModel.fromJson(sampleVendorPayload);
+    expect(user.fullName, 'Aarav Sharma');
+    expect(user.displayBusinessName, 'FarmToBucket Mumbai Hub');
+    expect(user.assignedCity?.name, 'Mumbai');
+    expect(user.assignedCity?.state, 'Maharashtra');
+    expect(user.accountStatus, 'active');
+  });
+
+  group('AuthRepository & Session Flow', () {
+    test('login stores JWT securely and rejects non-vendor role', () async {
+      final store = InMemorySecureStore();
+      final storage = SecureStorageService(store: store);
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:5000/api/'));
+      var returnCustomer = false;
+
+      dio.httpClientAdapter = FakeHttpClientAdapter((options) {
+        if (options.path == 'vendor/auth/login') {
+          final user = Map<String, dynamic>.from(sampleVendorPayload);
+          if (returnCustomer) user['role'] = 'user';
+          return jsonResponseBody({
+            'success': true,
+            'data': {'token': 'jwt-abc-123', 'user': user},
+          }, 200);
+        }
+        return jsonResponseBody({'success': false}, 404);
+      });
+
+      final client = DioClient(storage: storage, dio: dio);
+      final repo = AuthRepository(
+        api: AuthApiProvider(network: NetworkService(client: client)),
+        storage: storage,
+      );
+
+      final vendor = await repo.login(
+        identifier: 'vendor@cartify.com',
+        password: 'Password123',
+      );
+      expect(vendor.assignedCity?.name, 'Mumbai');
+      expect(await storage.getToken(), 'jwt-abc-123');
+
+      returnCustomer = true;
+      await expectLater(
+        () => repo.login(
+          identifier: 'user@cartify.com',
+          password: 'Password123',
+        ),
+        throwsA(isA<ApiException>()),
+      );
+    });
+
+    test('restoreSession verifies token and clears storage on 401', () async {
+      final store = InMemorySecureStore();
+      final storage = SecureStorageService(store: store);
+      await storage.saveToken('expired-jwt');
+
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:5000/api/'));
+      var expired = false;
+      dio.httpClientAdapter = FakeHttpClientAdapter((options) {
+        if (options.path == 'vendor/auth/me') {
+          if (expired) {
+            return jsonResponseBody({'success': false, 'message': 'Expired'}, 401);
+          }
+          expect(options.headers['Authorization'], 'Bearer expired-jwt');
+          return jsonResponseBody({
+            'success': true,
+            'data': {'user': sampleVendorPayload},
+          }, 200);
+        }
+        return jsonResponseBody({'success': false}, 404);
+      });
+
+      final client = DioClient(storage: storage, dio: dio);
+      final repo = AuthRepository(
+        api: AuthApiProvider(network: NetworkService(client: client)),
+        storage: storage,
+      );
+
+      final restored = await repo.restoreSession();
+      expect(restored?.email, 'vendor@cartify.com');
+
+      expired = true;
+      final afterExpiry = await repo.restoreSession();
+      expect(afterExpiry, isNull);
+      expect(await storage.getToken(), isNull);
+    });
+  });
+
+  testWidgets(
+    'LoginScreen signs in vendor, shows locked city on HomeShellScreen, and logs out',
+    (WidgetTester tester) async {
+      final store = InMemorySecureStore();
+      final storage = SecureStorageService(store: store);
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:5000/api/'));
+
+      dio.httpClientAdapter = FakeHttpClientAdapter((options) {
+        if (options.path == 'vendor/auth/login') {
+          return jsonResponseBody({
+            'success': true,
+            'data': {'token': 'jwt-live', 'user': sampleVendorPayload},
+          }, 200);
+        }
+        if (options.path == 'vendor/auth/logout') {
+          return jsonResponseBody({'success': true}, 200);
+        }
+        return jsonResponseBody({'success': false}, 404);
+      });
+
+      final client = DioClient(storage: storage, dio: dio);
+      final repo = AuthRepository(
+        api: AuthApiProvider(network: NetworkService(client: client)),
+        storage: storage,
+      );
+      final authController = Get.put(
+        AuthController(authRepository: repo, autoBootstrap: false),
+      );
+      client.setOnUnauthorized(authController.handleSessionExpired);
+
+      await tester.pumpWidget(
+        const VendorCartifyApp(initialRoute: Routes.login),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+
+      // Submit empty form shows validation messages
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      expect(find.text('Email or mobile number is required'), findsOneWidget);
+
+      // Enter valid credentials
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'vendor@cartify.com',
+      );
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'Vendor@123',
+      );
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomeShellScreen), findsOneWidget);
+      expect(find.text('FarmToBucket Mumbai Hub'), findsOneWidget);
+      expect(find.text('Mumbai'), findsOneWidget);
+
+      // Navigate to Profile tab and sign out
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign Out'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign Out'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(await storage.getToken(), isNull);
+    },
+  );
+}
