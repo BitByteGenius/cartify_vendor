@@ -5,8 +5,7 @@ import 'package:vendor_cartify/core/theme/app_colors.dart';
 import 'package:vendor_cartify/data/repositories/auth_repository.dart';
 
 class ForgotPasswordController extends GetxController {
-  ForgotPasswordController({required AuthRepository authRepository})
-      : this._authRepository = authRepository;
+  ForgotPasswordController({required this._authRepository});
 
   final AuthRepository _authRepository;
 

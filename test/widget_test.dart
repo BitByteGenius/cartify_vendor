@@ -16,10 +16,18 @@ import 'package:vendor_cartify/core/theme/app_theme.dart';
 import 'package:vendor_cartify/core/utils/validators.dart';
 import 'package:vendor_cartify/data/models/vendor_user_model.dart';
 import 'package:vendor_cartify/data/providers/auth_api_provider.dart';
+import 'package:vendor_cartify/data/providers/dashboard_api_provider.dart';
+import 'package:vendor_cartify/data/providers/earnings_api_provider.dart';
+import 'package:vendor_cartify/data/providers/order_api_provider.dart';
+import 'package:vendor_cartify/data/providers/product_api_provider.dart';
 import 'package:vendor_cartify/data/repositories/auth_repository.dart';
 import 'package:vendor_cartify/features/authentication/controllers/auth_controller.dart';
 import 'package:vendor_cartify/features/authentication/screens/login_screen.dart';
+import 'package:vendor_cartify/features/dashboard/repositories/dashboard_repository.dart';
 import 'package:vendor_cartify/features/dashboard/screens/home_shell_screen.dart';
+import 'package:vendor_cartify/features/earnings/repositories/earnings_repository.dart';
+import 'package:vendor_cartify/features/orders/repositories/order_repository.dart';
+import 'package:vendor_cartify/features/products/repositories/product_repository.dart';
 
 class InMemorySecureStore implements KeyValueSecureStore {
   final Map<String, String> _data = {};
@@ -223,13 +231,112 @@ void main() {
         if (options.path == 'vendor/auth/logout') {
           return jsonResponseBody({'success': true}, 200);
         }
+        if (options.path == 'vendor/dashboard') {
+          return jsonResponseBody({
+            'success': true,
+            'data': {
+              'city': sampleVendorPayload['assignedCity'],
+              'stats': {
+                'todayRevenue': 1200,
+                'todayOrders': 3,
+                'totalOrders': 14,
+                'pendingOrders': 4,
+                'completedOrders': 9,
+                'totalProducts': 20,
+                'lowStockProducts': 2,
+                'outOfStockProducts': 0,
+              },
+              'salesOverview': {
+                'daily': 1200,
+                'weekly': 5400,
+                'monthly': 18500,
+                'yearly': 92000,
+                'dailySeries': [
+                  {'date': '2026-12-05', 'label': 'Sat', 'revenue': 400, 'orders': 1},
+                  {'date': '2026-12-06', 'label': 'Sun', 'revenue': 650, 'orders': 2},
+                  {'date': '2026-12-07', 'label': 'Mon', 'revenue': 700, 'orders': 2},
+                  {'date': '2026-12-08', 'label': 'Tue', 'revenue': 900, 'orders': 3},
+                  {'date': '2026-12-09', 'label': 'Wed', 'revenue': 800, 'orders': 2},
+                  {'date': '2026-12-10', 'label': 'Thu', 'revenue': 750, 'orders': 2},
+                  {'date': '2026-12-11', 'label': 'Fri', 'revenue': 1200, 'orders': 3},
+                ],
+              },
+              'orderOverview': {
+                'newOrders': 2,
+                'accepted': 1,
+                'processing': 1,
+                'readyForDispatch': 0,
+                'outForDelivery': 0,
+                'delivered': 9,
+                'cancelled': 1,
+                'returned': 0,
+              },
+              'revenueAnalytics': {
+                'commissionRate': 10,
+                'totalRevenue': 92000,
+                'commissionAmount': 9200,
+                'netEarnings': 82800,
+                'pendingPayments': 3200,
+                'availableBalance': 14500,
+              },
+            },
+          }, 200);
+        }
+        if (options.path == 'vendor/categories') {
+          return jsonResponseBody({'success': true, 'data': []}, 200);
+        }
+        if (options.path == 'vendor/products') {
+          return jsonResponseBody({
+            'success': true,
+            'data': [],
+            'pagination': {'total': 0, 'page': 1, 'limit': 20, 'totalPages': 1},
+          }, 200);
+        }
+        if (options.path == 'vendor/orders') {
+          return jsonResponseBody({
+            'success': true,
+            'data': [],
+            'pagination': {'total': 0, 'page': 1, 'limit': 20, 'totalPages': 1},
+          }, 200);
+        }
+        if (options.path == 'vendor/earnings') {
+          return jsonResponseBody({
+            'success': true,
+            'data': {
+              'summary': {},
+              'transactions': [],
+              'settlements': [],
+            },
+          }, 200);
+        }
         return jsonResponseBody({'success': false}, 404);
       });
 
       final client = DioClient(storage: storage, dio: dio);
+      final network = NetworkService(client: client);
       final repo = AuthRepository(
-        api: AuthApiProvider(network: NetworkService(client: client)),
+        api: AuthApiProvider(network: network),
         storage: storage,
+      );
+      Get.put(
+        DashboardRepository(
+          api: DashboardApiProvider(network: network),
+        ),
+      );
+      Get.put(
+        ProductRepository(
+          api: ProductApiProvider(network: network),
+        ),
+      );
+      Get.put(
+        OrderRepository(
+          api: OrderApiProvider(network: network),
+        ),
+      );
+      Get.put(
+        EarningsRepository(
+          api: EarningsApiProvider(network: network),
+        ),
       );
       final authController = Get.put(
         AuthController(authRepository: repo, autoBootstrap: false),
@@ -266,6 +373,8 @@ void main() {
 
       // Navigate to Profile tab and sign out
       await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Sign Out'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sign Out'));
       await tester.pumpAndSettle();

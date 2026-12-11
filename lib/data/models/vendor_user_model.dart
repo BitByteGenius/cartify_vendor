@@ -1,5 +1,42 @@
 import 'package:vendor_cartify/data/models/city_model.dart';
 
+class NotificationPreferencesModel {
+  const NotificationPreferencesModel({
+    this.orderAlerts = true,
+    this.stockAlerts = true,
+    this.paymentAlerts = true,
+    this.adminAnnouncements = true,
+  });
+
+  final bool orderAlerts;
+  final bool stockAlerts;
+  final bool paymentAlerts;
+  final bool adminAnnouncements;
+
+  factory NotificationPreferencesModel.fromJson(Map<String, dynamic> json) {
+    return NotificationPreferencesModel(
+      orderAlerts:
+          json['orderAlerts'] is bool ? json['orderAlerts'] as bool : true,
+      stockAlerts:
+          json['stockAlerts'] is bool ? json['stockAlerts'] as bool : true,
+      paymentAlerts:
+          json['paymentAlerts'] is bool ? json['paymentAlerts'] as bool : true,
+      adminAnnouncements: json['adminAnnouncements'] is bool
+          ? json['adminAnnouncements'] as bool
+          : true,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'orderAlerts': orderAlerts,
+      'stockAlerts': stockAlerts,
+      'paymentAlerts': paymentAlerts,
+      'adminAnnouncements': adminAnnouncements,
+    };
+  }
+}
+
 class VendorProfileModel {
   const VendorProfileModel({
     this.businessName = '',
@@ -7,6 +44,9 @@ class VendorProfileModel {
     this.businessLogo = '',
     this.accountStatus = 'active',
     this.commissionRate = 10,
+    this.canFeatureProducts = true,
+    this.canManageDiscounts = true,
+    this.notificationPreferences = const NotificationPreferencesModel(),
   });
 
   final String businessName;
@@ -14,8 +54,12 @@ class VendorProfileModel {
   final String businessLogo;
   final String accountStatus;
   final num commissionRate;
+  final bool canFeatureProducts;
+  final bool canManageDiscounts;
+  final NotificationPreferencesModel notificationPreferences;
 
   factory VendorProfileModel.fromJson(Map<String, dynamic> json) {
+    final rawPrefs = json['notificationPreferences'];
     return VendorProfileModel(
       businessName: (json['businessName'] ?? '').toString(),
       businessAddress: (json['businessAddress'] ?? '').toString(),
@@ -24,6 +68,17 @@ class VendorProfileModel {
       commissionRate: (json['commissionRate'] is num)
           ? json['commissionRate'] as num
           : num.tryParse('${json['commissionRate'] ?? 10}') ?? 10,
+      canFeatureProducts: json['canFeatureProducts'] is bool
+          ? json['canFeatureProducts'] as bool
+          : true,
+      canManageDiscounts: json['canManageDiscounts'] is bool
+          ? json['canManageDiscounts'] as bool
+          : true,
+      notificationPreferences: rawPrefs is Map
+          ? NotificationPreferencesModel.fromJson(
+              Map<String, dynamic>.from(rawPrefs),
+            )
+          : const NotificationPreferencesModel(),
     );
   }
 
@@ -34,6 +89,9 @@ class VendorProfileModel {
       'businessLogo': businessLogo,
       'accountStatus': accountStatus,
       'commissionRate': commissionRate,
+      'canFeatureProducts': canFeatureProducts,
+      'canManageDiscounts': canManageDiscounts,
+      'notificationPreferences': notificationPreferences.toJson(),
     };
   }
 }

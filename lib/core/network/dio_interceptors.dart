@@ -7,10 +7,9 @@ import 'package:vendor_cartify/core/services/secure_storage_service.dart';
 
 class AuthInterceptor extends Interceptor {
   AuthInterceptor({
-    required SecureStorageService storage,
-    VoidCallback? onUnauthorized,
-  })  : this._storage = storage,
-        this._onUnauthorized = onUnauthorized;
+    required this._storage,
+    this._onUnauthorized,
+  });
 
   final SecureStorageService _storage;
   VoidCallback? _onUnauthorized;

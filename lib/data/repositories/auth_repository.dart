@@ -5,10 +5,9 @@ import 'package:vendor_cartify/data/providers/auth_api_provider.dart';
 
 class AuthRepository {
   AuthRepository({
-    required AuthApiProvider api,
-    required SecureStorageService storage,
-  })  : this._api = api,
-        this._storage = storage;
+    required this._api,
+    required this._storage,
+  });
 
   final AuthApiProvider _api;
   final SecureStorageService _storage;

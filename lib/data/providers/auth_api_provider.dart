@@ -3,7 +3,7 @@ import 'package:vendor_cartify/core/constants/api_constants.dart';
 import 'package:vendor_cartify/core/network/network_service.dart';
 
 class AuthApiProvider {
-  AuthApiProvider({required NetworkService network}) : this._network = network;
+  AuthApiProvider({required this._network});
 
   final NetworkService _network;
 

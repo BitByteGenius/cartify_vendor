@@ -7,9 +7,9 @@ import 'package:vendor_cartify/data/repositories/auth_repository.dart';
 
 class AuthController extends GetxController {
   AuthController({
-    required AuthRepository authRepository,
+    required this._authRepository,
     this.autoBootstrap = true,
-  }) : this._authRepository = authRepository;
+  });
 
   final AuthRepository _authRepository;
   final bool autoBootstrap;
