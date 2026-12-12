@@ -29,6 +29,7 @@ class AuthRepository {
 
     final data = Map<String, dynamic>.from(body['data'] as Map);
     final token = (data['token'] ?? '').toString();
+    final refreshToken = (data['refreshToken'] ?? '').toString();
     final rawUser = data['user'];
 
     if (token.isEmpty || rawUser is! Map) {
@@ -50,6 +51,9 @@ class AuthRepository {
     }
 
     await _storage.saveToken(token);
+    if (refreshToken.isNotEmpty) {
+      await _storage.saveRefreshToken(refreshToken);
+    }
     await _storage.saveUserMap(user.toJson());
     return user;
   }

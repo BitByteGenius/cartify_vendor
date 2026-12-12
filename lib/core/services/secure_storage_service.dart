@@ -34,6 +34,7 @@ class SecureStorageService {
   final KeyValueSecureStore _store;
 
   static const String _tokenKey = 'vendor_jwt_token';
+  static const String _refreshTokenKey = 'vendor_refresh_token';
   static const String _userKey = 'vendor_user_json';
   static const String _rememberedIdentifierKey = 'vendor_remembered_identifier';
   static const String _customBaseUrlKey = 'vendor_api_base_url';
@@ -43,6 +44,13 @@ class SecureStorageService {
   Future<String?> getToken() => _store.read(_tokenKey);
 
   Future<void> deleteToken() => _store.delete(_tokenKey);
+
+  Future<void> saveRefreshToken(String refreshToken) =>
+      _store.write(_refreshTokenKey, refreshToken);
+
+  Future<String?> getRefreshToken() => _store.read(_refreshTokenKey);
+
+  Future<void> deleteRefreshToken() => _store.delete(_refreshTokenKey);
 
   Future<void> saveUserMap(Map<String, dynamic> userJson) =>
       _store.write(_userKey, jsonEncode(userJson));
@@ -78,6 +86,7 @@ class SecureStorageService {
 
   Future<void> clearSession() async {
     await _store.delete(_tokenKey);
+    await _store.delete(_refreshTokenKey);
     await _store.delete(_userKey);
   }
 }

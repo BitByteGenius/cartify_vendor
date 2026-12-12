@@ -46,8 +46,10 @@ class ApiConstants {
 
   // Vendor Authentication endpoints
   static const String vendorLogin = 'vendor/auth/login';
+  static const String vendorRefresh = 'vendor/auth/refresh';
   static const String vendorMe = 'vendor/auth/me';
   static const String vendorLogout = 'vendor/auth/logout';
+  static const String vendorLogoutAll = 'vendor/auth/logout-all';
   static const String vendorForgotPassword = 'vendor/auth/forgot-password';
   static String vendorResetPassword(String token) =>
       'vendor/auth/reset-password/$token';
