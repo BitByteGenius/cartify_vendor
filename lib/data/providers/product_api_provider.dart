@@ -18,6 +18,7 @@ class ProductApiProvider {
     String? categoryId,
     String? status,
     String? stock,
+    String? productType,
     String? sort,
   }) {
     final params = <String, dynamic>{
@@ -27,6 +28,8 @@ class ProductApiProvider {
       if (categoryId != null && categoryId.isNotEmpty) 'categoryId': categoryId,
       if (status != null && status != 'all') 'status': status,
       if (stock != null && stock != 'all') 'stock': stock,
+      if (productType != null && productType != 'all')
+        'productType': productType,
       if (sort != null && sort.isNotEmpty) 'sort': sort,
     };
 

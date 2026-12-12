@@ -1,22 +1,47 @@
 class ApiConstants {
   ApiConstants._();
 
-  /// Temporary development toggle: allows any non-empty number/email and
-  /// password to enter HomeShellScreen if backend login fails or is offline.
-  /// Set to `false` before production release.
-  static const bool devBypassLogin = true;
-
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
 
   static bool get hasCustomBaseUrl => _envBaseUrl.isNotEmpty;
 
+  static const String defaultLocalBaseUrl = 'http://localhost:5000/api/';
   static const String androidEmulatorBaseUrl = 'http://10.0.2.2:5000/api/';
+
+  static String? _runtimeBaseUrl;
+
+  static String normalizeBaseUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return defaultLocalBaseUrl;
+    var normalized = trimmed;
+    if (!normalized.startsWith('http://') && !normalized.startsWith('https://')) {
+      normalized = 'http://$normalized';
+    }
+    if (!normalized.endsWith('/')) {
+      normalized = '$normalized/';
+    }
+    if (!normalized.endsWith('/api/')) {
+      normalized = '${normalized}api/';
+    }
+    return normalized;
+  }
+
+  static void setRuntimeBaseUrl(String? url) {
+    if (url == null || url.trim().isEmpty) {
+      _runtimeBaseUrl = null;
+      return;
+    }
+    _runtimeBaseUrl = normalizeBaseUrl(url);
+  }
 
   static String get baseUrl {
     if (_envBaseUrl.isNotEmpty) {
-      return _envBaseUrl.endsWith('/') ? _envBaseUrl : '$_envBaseUrl/';
+      return normalizeBaseUrl(_envBaseUrl);
     }
-    return 'http://localhost:5000/api/';
+    if (_runtimeBaseUrl != null && _runtimeBaseUrl!.isNotEmpty) {
+      return _runtimeBaseUrl!;
+    }
+    return defaultLocalBaseUrl;
   }
 
   // Vendor Authentication endpoints

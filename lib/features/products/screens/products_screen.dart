@@ -11,6 +11,8 @@ import 'package:vendor_cartify/data/models/vendor_product_model.dart';
 import 'package:vendor_cartify/features/products/controllers/product_controller.dart';
 import 'package:vendor_cartify/features/products/repositories/product_repository.dart';
 import 'package:vendor_cartify/features/products/screens/product_form_screen.dart';
+import 'package:vendor_cartify/features/products/widgets/product_customer_preview_sheet.dart';
+import 'package:vendor_cartify/features/products/widgets/product_grid_card.dart';
 import 'package:vendor_cartify/features/products/widgets/product_list_item.dart';
 import 'package:vendor_cartify/features/products/widgets/product_list_skeleton.dart';
 
@@ -140,6 +142,34 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ),
                   const SizedBox(width: 8),
                   Obx(
+                    () => InkWell(
+                      onTap: controller.toggleViewMode,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Tooltip(
+                        message: controller.isGridView.value
+                            ? 'Switch to List View'
+                            : 'Switch to Grid View',
+                        child: Container(
+                          height: 48,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: AppColors.cardBackground,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Icon(
+                            controller.isGridView.value
+                                ? Iconsax.row_vertical
+                                : Iconsax.element_3,
+                            size: 20,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Obx(
                     () => PopupMenuButton<String>(
                       initialValue: controller.sortBy.value,
                       onSelected: controller.setSort,
@@ -182,8 +212,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
               Obx(() {
                 final status = controller.statusFilter.value;
                 final stock = controller.stockFilter.value;
+                final productType = controller.productTypeFilter.value;
                 final hasActiveFilter = status != 'all' ||
                     stock != 'all' ||
+                    productType != 'all' ||
                     controller.selectedCategoryId.value.isNotEmpty;
 
                 return SingleChildScrollView(
@@ -192,7 +224,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     children: [
                       _FilterChipButton(
                         label: 'All',
-                        selected: status == 'all' && stock == 'all',
+                        selected: status == 'all' &&
+                            stock == 'all' &&
+                            productType == 'all',
                         onTap: controller.clearFilters,
                       ),
                       const SizedBox(width: 8),
@@ -225,6 +259,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         selected: stock == 'out_of_stock',
                         onTap: () => controller.setStockFilter(
                           stock == 'out_of_stock' ? 'all' : 'out_of_stock',
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterChipButton(
+                        label: 'Variable Packs',
+                        selected: productType == 'variable',
+                        onTap: () => controller.setProductTypeFilter(
+                          productType == 'variable' ? 'all' : 'variable',
                         ),
                       ),
                       if (controller.topCategories.isNotEmpty) ...[
@@ -274,44 +316,90 @@ class _ProductsScreenState extends State<ProductsScreen> {
             return RefreshIndicator(
               color: AppColors.primary,
               onRefresh: () => controller.loadProducts(refresh: true),
-              child: ListView.separated(
-                controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(
-                  AppSizes.screenPadding,
-                  AppSizes.sm,
-                  AppSizes.screenPadding,
-                  AppSizes.lg,
-                ),
-                itemCount:
-                    controller.products.length + (controller.hasMore ? 1 : 0),
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (_, index) {
-                  if (index >= controller.products.length) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Center(
-                        child: controller.isLoadingMore.value
-                            ? const CircularProgressIndicator()
-                            : OutlinedButton(
-                                onPressed: () =>
-                                    controller.loadProducts(refresh: false),
-                                child: const Text('Load More Products'),
-                              ),
+              child: controller.isGridView.value
+                  ? GridView.builder(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSizes.screenPadding,
+                        AppSizes.sm,
+                        AppSizes.screenPadding,
+                        AppSizes.lg,
                       ),
-                    );
-                  }
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisExtent: 256,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                      ),
+                      itemCount: controller.products.length,
+                      itemBuilder: (_, index) {
+                        final product = controller.products[index];
+                        final catLabel = controller.categoryLabelFor(product);
+                        return ProductGridCard(
+                          product: product,
+                          categoryLabel: catLabel,
+                          onEdit: () => _openForm(context, product: product),
+                          onDelete: () =>
+                              _confirmDelete(context, controller, product),
+                          onPreview: () => ProductCustomerPreviewSheet.show(
+                            context,
+                            product: product,
+                            categoryLabel: catLabel,
+                            onEdit: () => _openForm(context, product: product),
+                          ),
+                        );
+                      },
+                    )
+                  : ListView.separated(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSizes.screenPadding,
+                        AppSizes.sm,
+                        AppSizes.screenPadding,
+                        AppSizes.lg,
+                      ),
+                      itemCount: controller.products.length +
+                          (controller.hasMore ? 1 : 0),
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (_, index) {
+                        if (index >= controller.products.length) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Center(
+                              child: controller.isLoadingMore.value
+                                  ? const CircularProgressIndicator()
+                                  : OutlinedButton(
+                                      onPressed: () => controller.loadProducts(
+                                        refresh: false,
+                                      ),
+                                      child: const Text('Load More Products'),
+                                    ),
+                            ),
+                          );
+                        }
 
-                  final product = controller.products[index];
-                  return ProductListItem(
-                    product: product,
-                    onEdit: () => _openForm(context, product: product),
-                    onDelete: () => _confirmDelete(context, controller, product),
-                    onToggleStatus: (_) =>
-                        controller.toggleProductStatus(product),
-                  );
-                },
-              ),
+                        final product = controller.products[index];
+                        final catLabel = controller.categoryLabelFor(product);
+                        return ProductListItem(
+                          product: product,
+                          categoryLabel: catLabel,
+                          onEdit: () => _openForm(context, product: product),
+                          onDelete: () =>
+                              _confirmDelete(context, controller, product),
+                          onToggleStatus: (_) =>
+                              controller.toggleProductStatus(product),
+                          onPreview: () => ProductCustomerPreviewSheet.show(
+                            context,
+                            product: product,
+                            categoryLabel: catLabel,
+                            onEdit: () => _openForm(context, product: product),
+                          ),
+                        );
+                      },
+                    ),
             );
           }),
         ),

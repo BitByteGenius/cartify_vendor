@@ -29,7 +29,9 @@ class ProductController extends GetxController {
   final RxString selectedCategoryId = ''.obs;
   final RxString statusFilter = 'all'.obs; // all, active, inactive
   final RxString stockFilter = 'all'.obs; // all, in_stock, low_stock, out_of_stock
+  final RxString productTypeFilter = 'all'.obs; // all, single, variable
   final RxString sortBy = 'newest'.obs;
+  final RxBool isGridView = false.obs;
 
   final RxInt currentPage = 1.obs;
   final RxInt totalPages = 1.obs;
@@ -95,6 +97,7 @@ class ProductController extends GetxController {
         categoryId: selectedCategoryId.value,
         status: statusFilter.value,
         stock: stockFilter.value,
+        productType: productTypeFilter.value,
         sort: sortBy.value,
       );
 
@@ -137,6 +140,30 @@ class ProductController extends GetxController {
     loadProducts(refresh: true);
   }
 
+  void setProductTypeFilter(String productType) {
+    productTypeFilter.value = productType;
+    loadProducts(refresh: true);
+  }
+
+  void toggleViewMode() {
+    isGridView.value = !isGridView.value;
+  }
+
+  String categoryLabelFor(VendorProductModel product) {
+    final catName = categories
+        .where((c) => c.id == product.categoryId)
+        .map((c) => c.name)
+        .firstOrNull;
+    final subName = product.subcategoryId.isNotEmpty
+        ? categories
+            .where((c) => c.id == product.subcategoryId)
+            .map((c) => c.name)
+            .firstOrNull
+        : null;
+    if (catName != null && subName != null) return '$catName › $subName';
+    return catName ?? subName ?? '';
+  }
+
   void setSort(String sort) {
     sortBy.value = sort;
     loadProducts(refresh: true);
@@ -148,6 +175,7 @@ class ProductController extends GetxController {
     selectedCategoryId.value = '';
     statusFilter.value = 'all';
     stockFilter.value = 'all';
+    productTypeFilter.value = 'all';
     sortBy.value = 'newest';
     loadProducts(refresh: true);
   }

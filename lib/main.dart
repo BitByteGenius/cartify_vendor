@@ -28,12 +28,13 @@ import 'package:vendor_cartify/features/orders/repositories/order_repository.dar
 import 'package:vendor_cartify/features/products/repositories/product_repository.dart';
 import 'package:vendor_cartify/features/profile/repositories/profile_repository.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final secureStorage = Get.put(SecureStorageService(), permanent: true);
+  final savedBaseUrl = await secureStorage.getCustomBaseUrl();
   final dioClient = Get.put(
-    DioClient(storage: secureStorage),
+    DioClient(storage: secureStorage, initialBaseUrl: savedBaseUrl),
     permanent: true,
   );
   final networkService = Get.put(

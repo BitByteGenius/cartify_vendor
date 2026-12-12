@@ -13,6 +13,7 @@ import 'package:vendor_cartify/data/models/vendor_product_model.dart';
 import 'package:vendor_cartify/features/authentication/controllers/auth_controller.dart';
 import 'package:vendor_cartify/features/products/controllers/product_controller.dart';
 import 'package:vendor_cartify/features/products/widgets/product_image_manager.dart';
+import 'package:vendor_cartify/features/products/widgets/product_variations_section.dart';
 
 class ProductFormScreen extends StatefulWidget {
   const ProductFormScreen({super.key, this.existingProduct});
@@ -44,14 +45,19 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   late final TextEditingController _sellingPriceController;
   late final TextEditingController _stockController;
   late final TextEditingController _thresholdController;
+  late final TextEditingController _brandNameController;
+  late final TextEditingController _brandLogoController;
 
   late String _selectedCategoryId;
   late String _selectedSubcategoryId;
   late String _selectedUnit;
   late bool _isActive;
   late bool _isFeatured;
+  late bool _isVariable;
   late List<String> _images;
   late String _primaryImage;
+  late List<VendorProductAttributeModel> _attributes;
+  late List<VendorProductVariationModel> _variations;
 
   bool get _isEditing => widget.existingProduct != null;
 
@@ -59,6 +65,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   void initState() {
     super.initState();
     final existing = widget.existingProduct;
+    final storeVendor = Get.isRegistered<AuthController>()
+        ? Get.find<AuthController>().currentVendor.value
+        : null;
+
     _titleController = TextEditingController(text: existing?.title ?? '');
     _skuController = TextEditingController(text: existing?.sku ?? '');
     _descriptionController =
@@ -77,14 +87,31 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _thresholdController = TextEditingController(
       text: existing != null ? existing.lowStockThreshold.toString() : '10',
     );
+    _brandNameController = TextEditingController(
+      text: existing?.brand?.name ??
+          storeVendor?.displayBusinessName ??
+          '',
+    );
+    _brandLogoController = TextEditingController(
+      text: existing?.brand?.image ??
+          storeVendor?.vendorProfile?.businessLogo ??
+          '',
+    );
 
     _selectedCategoryId = existing?.categoryId ?? '';
     _selectedSubcategoryId = existing?.subcategoryId ?? '';
     _selectedUnit = _units.contains(existing?.unit) ? existing!.unit : 'piece';
     _isActive = existing?.isActive ?? true;
     _isFeatured = existing?.isFeatured ?? false;
+    _isVariable = existing?.isVariableProduct ?? false;
     _images = List<String>.from(existing?.images ?? const []);
     _primaryImage = existing?.thumbnail ?? (_images.isNotEmpty ? _images.first : '');
+    _attributes = List<VendorProductAttributeModel>.from(
+      existing?.productAttributes ?? const [],
+    );
+    _variations = List<VendorProductVariationModel>.from(
+      existing?.productVariations ?? const [],
+    );
 
     final controller = Get.find<ProductController>();
     if (controller.categories.isEmpty) {
@@ -101,6 +128,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _sellingPriceController.dispose();
     _stockController.dispose();
     _thresholdController.dispose();
+    _brandNameController.dispose();
+    _brandLogoController.dispose();
     super.dispose();
   }
 
@@ -136,13 +165,43 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     });
   }
 
+  void _syncSummaryFromVariations() {
+    if (!_isVariable || _variations.isEmpty) return;
+    final totalStock = _variations.fold<int>(0, (s, v) => s + v.stock);
+    final prices = _variations.map((v) => v.price).toList()..sort();
+    final minPrice = prices.first;
+    final sales =
+        _variations.where((v) => v.hasDiscount).map((v) => v.salePrice).toList()
+          ..sort();
+
+    _stockController.text = totalStock.toString();
+    _mrpController.text = minPrice.toStringAsFixed(0);
+    _sellingPriceController.text =
+        sales.isNotEmpty ? sales.first.toStringAsFixed(0) : '';
+  }
+
   Future<void> _submit() async {
+    if (_isVariable && _variations.isNotEmpty) {
+      _syncSummaryFromVariations();
+    }
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     if (_images.isEmpty && _primaryImage.isEmpty) {
       Get.snackbar(
         'Image Required',
         'Please upload or add at least one product image.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppColors.warningOrange,
+        colorText: AppColors.white,
+        margin: const EdgeInsets.all(16),
+      );
+      return;
+    }
+
+    if (_isVariable && _variations.isEmpty) {
+      Get.snackbar(
+        'Variations Required',
+        'Add at least one pack variation or switch to Single Product.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: AppColors.warningOrange,
         colorText: AppColors.white,
@@ -162,6 +221,15 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       primary,
       ..._images.where((img) => img != primary),
     ];
+    final brandName = _brandNameController.text.trim();
+    final brandObj = brandName.isNotEmpty
+        ? VendorBrandModel(
+            id: widget.existingProduct?.brand?.id ?? '',
+            name: brandName,
+            image: _brandLogoController.text.trim(),
+            isFeatured: widget.existingProduct?.brand?.isFeatured ?? false,
+          )
+        : null;
 
     final product = VendorProductModel(
       id: widget.existingProduct?.id ?? '',
@@ -179,6 +247,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       lowStockThreshold: int.tryParse(_thresholdController.text.trim()) ?? 10,
       isActive: _isActive,
       isFeatured: _isFeatured,
+      productType:
+          _isVariable ? 'ProductType.variable' : 'ProductType.single',
+      brand: brandObj,
+      productAttributes: _isVariable ? _attributes : const [],
+      productVariations: _isVariable ? _variations : const [],
     );
 
     final controller = Get.find<ProductController>();
@@ -348,6 +421,74 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     ],
                   ),
                 ),
+                const SizedBox(height: AppSizes.md),
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Brand & Product Type',
+                        style: AppTextStyles.title,
+                      ),
+                      const SizedBox(height: AppSizes.md),
+                      AppTextField(
+                        controller: _brandNameController,
+                        label: 'Brand Name (Cartify Showcase)',
+                        hint: 'e.g. FarmToBucket Fresh',
+                        prefixIcon: Iconsax.verify,
+                      ),
+                      const SizedBox(height: AppSizes.md),
+                      AppTextField(
+                        controller: _brandLogoController,
+                        label: 'Brand Logo URL (Optional)',
+                        hint: 'https://...',
+                        prefixIcon: Iconsax.link,
+                      ),
+                      const SizedBox(height: AppSizes.md),
+                      const Text(
+                        'Product Type',
+                        style: AppTextStyles.subtitle,
+                      ),
+                      const SizedBox(height: 8),
+                      SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment<bool>(
+                            value: false,
+                            icon: Icon(Iconsax.box, size: 16),
+                            label: Text('Single Product'),
+                          ),
+                          ButtonSegment<bool>(
+                            value: true,
+                            icon: Icon(Iconsax.hierarchy_2, size: 16),
+                            label: Text('Variable (Packs)'),
+                          ),
+                        ],
+                        selected: {_isVariable},
+                        onSelectionChanged: (selection) {
+                          setState(() => _isVariable = selection.first);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                if (_isVariable) ...[
+                  const SizedBox(height: AppSizes.md),
+                  AppCard(
+                    child: ProductVariationsSection(
+                      attributes: _attributes,
+                      variations: _variations,
+                      availableImages: _images,
+                      onAttributesChanged: (nextAttrs) =>
+                          setState(() => _attributes = nextAttrs),
+                      onVariationsChanged: (nextVars) {
+                        setState(() {
+                          _variations = nextVars;
+                          _syncSummaryFromVariations();
+                        });
+                      },
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSizes.md),
                 AppCard(
                   child: Column(

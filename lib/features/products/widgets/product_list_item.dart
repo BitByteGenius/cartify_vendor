@@ -14,15 +14,20 @@ class ProductListItem extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onToggleStatus,
+    this.onPreview,
+    this.categoryLabel = '',
   });
 
   final VendorProductModel product;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final ValueChanged<bool> onToggleStatus;
+  final VoidCallback? onPreview;
+  final String categoryLabel;
 
   @override
   Widget build(BuildContext context) {
+    final totalStock = product.effectiveTotalStock;
     final stockColor = product.isOutOfStock
         ? AppColors.errorRed
         : product.isLowStock
@@ -31,12 +36,13 @@ class ProductListItem extends StatelessWidget {
     final stockLabel = product.isOutOfStock
         ? 'Out of Stock'
         : product.isLowStock
-            ? 'Low (${product.stock} ${product.unit})'
-            : '${product.stock} ${product.unit} in stock';
+            ? 'Low ($totalStock ${product.unit})'
+            : '$totalStock ${product.unit} in stock';
 
     return AppCard(
       padding: const EdgeInsets.all(12),
       radius: 14,
+      onTap: onPreview,
       child: Column(
         children: [
           Row(
@@ -45,8 +51,8 @@ class ProductListItem extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  width: 78,
-                  height: 78,
+                  width: 82,
+                  height: 82,
                   color: AppColors.surfaceSubtle,
                   child: product.thumbnail.isNotEmpty
                       ? CachedNetworkImage(
@@ -107,6 +113,52 @@ class ProductListItem extends StatelessWidget {
                           ),
                       ],
                     ),
+                    if (product.brand != null || categoryLabel.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (product.brand != null)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  product.brand!.name,
+                                  style: AppTextStyles.caption.copyWith(
+                                    fontSize: 11,
+                                    color: AppColors.primaryText,
+                                  ),
+                                ),
+                                const SizedBox(width: 3),
+                                const Icon(
+                                  Iconsax.verify5,
+                                  size: 13,
+                                  color: AppColors.secondary,
+                                ),
+                              ],
+                            ),
+                          if (categoryLabel.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceSubtle,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                categoryLabel,
+                                style: AppTextStyles.caption.copyWith(
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                     if (product.sku.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
@@ -120,58 +172,83 @@ class ProductListItem extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          AppFormatters.currency(product.effectiveSellingPrice),
+                          product.priceRangeLabel,
                           style: AppTextStyles.title.copyWith(
                             color: AppColors.primary,
                             fontSize: 15,
                           ),
                         ),
-                        if (product.hasDiscount) ...[
+                        if (!product.isVariableProduct && product.hasDiscount)
                           Text(
                             AppFormatters.currency(product.mrp),
                             style: AppTextStyles.caption.copyWith(
                               decoration: TextDecoration.lineThrough,
                             ),
                           ),
+                        if (product.hasDiscount)
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.accentGreenSoft,
+                              color: AppColors.discountBadgeBackground,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               '${product.discountPercentage}% OFF',
                               style: AppTextStyles.caption.copyWith(
                                 fontSize: 10,
-                                color: AppColors.accentGreen,
+                                color: AppColors.discountBadgeText,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
-                        ],
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: stockColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        stockLabel,
-                        style: AppTextStyles.caption.copyWith(
-                          fontSize: 11,
-                          color: stockColor,
-                          fontWeight: FontWeight.w600,
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: stockColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            stockLabel,
+                            style: AppTextStyles.caption.copyWith(
+                              fontSize: 11,
+                              color: stockColor,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      ),
+                        if (product.isVariableProduct)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryLight,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '${product.productVariations.length} Variants',
+                              style: AppTextStyles.caption.copyWith(
+                                fontSize: 11,
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
@@ -199,6 +276,16 @@ class ProductListItem extends StatelessWidget {
                 ),
               ),
               const Spacer(),
+              if (onPreview != null)
+                IconButton(
+                  tooltip: 'Customer Preview',
+                  onPressed: onPreview,
+                  icon: const Icon(
+                    Iconsax.eye,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                ),
               TextButton.icon(
                 onPressed: onEdit,
                 icon: const Icon(Iconsax.edit_2, size: 16),

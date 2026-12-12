@@ -9,10 +9,15 @@ class DioClient {
     required SecureStorageService storage,
     VoidCallback? onUnauthorized,
     Dio? dio,
+    String? initialBaseUrl,
   }) : _interceptor = AuthInterceptor(
           storage: storage,
           onUnauthorized: onUnauthorized,
         ) {
+    if (initialBaseUrl != null && initialBaseUrl.trim().isNotEmpty) {
+      ApiConstants.setRuntimeBaseUrl(initialBaseUrl);
+    }
+
     _dio = dio ??
         Dio(
           BaseOptions(
@@ -43,13 +48,17 @@ class DioClient {
   void setOnUnauthorized(VoidCallback? callback) {
     _interceptor.setOnUnauthorized(callback);
   }
+
+  void updateBaseUrl(String? url) {
+    ApiConstants.setRuntimeBaseUrl(url);
+    _dio.options.baseUrl = ApiConstants.baseUrl;
+  }
 }
 
 class _AndroidHostFallbackInterceptor extends Interceptor {
   _AndroidHostFallbackInterceptor(this._dio);
 
   final Dio _dio;
-  bool _fallbackExhausted = false;
 
   @override
   Future<void> onError(
@@ -57,8 +66,7 @@ class _AndroidHostFallbackInterceptor extends Interceptor {
     ErrorInterceptorHandler handler,
   ) async {
     final opts = err.requestOptions;
-    final canRetry = !_fallbackExhausted &&
-        opts.extra['retriedEmulatorHost'] != true &&
+    final canRetry = opts.extra['retriedEmulatorHost'] != true &&
         opts.baseUrl.contains('localhost:5000') &&
         (err.type == DioExceptionType.connectionError ||
             err.type == DioExceptionType.connectionTimeout);
@@ -75,17 +83,18 @@ class _AndroidHostFallbackInterceptor extends Interceptor {
         extra: {...opts.extra, 'retriedEmulatorHost': true},
       );
       final response = await _dio.fetch<dynamic>(retryOptions);
+      ApiConstants.setRuntimeBaseUrl(ApiConstants.androidEmulatorBaseUrl);
       _dio.options.baseUrl = ApiConstants.androidEmulatorBaseUrl;
       handler.resolve(response);
     } on DioException catch (retryErr) {
       final stillUnreachable = retryErr.type == DioExceptionType.connectionError ||
           retryErr.type == DioExceptionType.connectionTimeout;
       if (!stillUnreachable) {
+        ApiConstants.setRuntimeBaseUrl(ApiConstants.androidEmulatorBaseUrl);
         _dio.options.baseUrl = ApiConstants.androidEmulatorBaseUrl;
         handler.next(retryErr);
         return;
       }
-      _fallbackExhausted = true;
       handler.next(err);
     }
   }

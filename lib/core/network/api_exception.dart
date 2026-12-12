@@ -22,7 +22,8 @@ class ApiException implements Exception {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
-        message = 'Connection timeout. Please check your internet connection.';
+        message =
+            'Connection timeout. Unable to reach the server. Please check your connection and server URL.';
         break;
       case DioExceptionType.badResponse:
         final data = error.response?.data;
@@ -35,7 +36,8 @@ class ApiException implements Exception {
         message = 'Request was cancelled.';
         break;
       case DioExceptionType.connectionError:
-        message = 'Unable to connect to server. Please check your connection.';
+        message =
+            'Unable to connect to server. Please ensure the backend is running and reachable.';
         break;
       default:
         message = 'Unexpected network error occurred.';

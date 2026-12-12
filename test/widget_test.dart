@@ -387,7 +387,7 @@ void main() {
   );
 
   testWidgets(
-    'LoginScreen bypasses invalid login when allowDemoBypass is enabled and stays on HomeShellScreen',
+    'LoginScreen rejects invalid credentials from backend and displays server error without bypassing',
     (WidgetTester tester) async {
       final store = InMemorySecureStore();
       final storage = SecureStorageService(store: store);
@@ -397,12 +397,6 @@ void main() {
         if (options.path == 'vendor/auth/login') {
           return jsonResponseBody(
             {'success': false, 'message': 'Invalid credentials'},
-            401,
-          );
-        }
-        if (options.path == 'vendor/dashboard') {
-          return jsonResponseBody(
-            {'success': false, 'message': 'Unauthorized'},
             401,
           );
         }
@@ -439,7 +433,6 @@ void main() {
         AuthController(
           authRepository: repo,
           autoBootstrap: false,
-          allowDemoBypass: true,
         ),
       );
       client.setOnUnauthorized(authController.handleSessionExpired);
@@ -449,14 +442,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextFormField).at(0), '91234');
-      await tester.enterText(find.byType(TextFormField).at(1), 'abc');
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'vendor@cartify.com',
+      );
+      await tester.enterText(find.byType(TextFormField).at(1), 'WrongPass123');
       await tester.tap(find.text('Sign In'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(HomeShellScreen), findsOneWidget);
-      expect(authController.isBypassSession.value, isTrue);
-      expect(authController.currentVendor.value?.phoneNumber, '91234');
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.text('Invalid credentials'), findsOneWidget);
+      expect(authController.isAuthenticated, isFalse);
+      expect(await storage.getToken(), isNull);
     },
   );
 }

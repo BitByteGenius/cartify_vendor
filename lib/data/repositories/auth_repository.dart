@@ -1,3 +1,4 @@
+import 'package:vendor_cartify/core/constants/api_constants.dart';
 import 'package:vendor_cartify/core/network/api_exception.dart';
 import 'package:vendor_cartify/core/services/secure_storage_service.dart';
 import 'package:vendor_cartify/data/models/vendor_user_model.dart';
@@ -123,4 +124,14 @@ class AuthRepository {
 
   Future<void> clearRememberedIdentifier() =>
       _storage.clearRememberedIdentifier();
+
+  Future<void> clearStoredSession() => _storage.clearSession();
+
+  Future<String> saveCustomBaseUrl(String rawUrl) async {
+    final normalized = ApiConstants.normalizeBaseUrl(rawUrl);
+    await _storage.saveCustomBaseUrl(normalized);
+    return normalized;
+  }
+
+  Future<void> clearCustomBaseUrl() => _storage.clearCustomBaseUrl();
 }

@@ -23,10 +23,19 @@ class SplashScreen extends StatelessWidget {
           if (error != null && !controller.isCheckingSession.value) {
             return Container(
               color: AppColors.background,
-              child: ErrorStateWidget(
-                title: 'Unable to Verify Session',
-                message: error,
-                onRetry: controller.bootstrapSession,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ErrorStateWidget(
+                    title: 'Unable to Verify Session',
+                    message: error,
+                    onRetry: controller.bootstrapSession,
+                  ),
+                  TextButton(
+                    onPressed: controller.skipToSignIn,
+                    child: const Text('Go to Sign In'),
+                  ),
+                ],
               ),
             );
           }

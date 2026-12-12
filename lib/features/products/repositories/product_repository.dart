@@ -30,6 +30,7 @@ class ProductRepository {
     String? categoryId,
     String? status,
     String? stock,
+    String? productType,
     String? sort,
   }) async {
     final response = await _api.getProducts(
@@ -39,6 +40,7 @@ class ProductRepository {
       categoryId: categoryId,
       status: status,
       stock: stock,
+      productType: productType,
       sort: sort,
     );
     final body = response.data;

@@ -72,12 +72,7 @@ class LoginForm extends StatelessWidget {
             prefixIcon: Iconsax.sms,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
-            validator: controller.allowDemoBypass
-                ? (v) => AppValidators.validateRequired(
-                      'Email or mobile number',
-                      v,
-                    )
-                : AppValidators.validateEmailOrPhone,
+            validator: AppValidators.validateEmailOrPhone,
           ),
           const SizedBox(height: AppSizes.md),
           Obx(
@@ -87,9 +82,7 @@ class LoginForm extends StatelessWidget {
               prefixIcon: Iconsax.lock,
               obscureText: controller.hidePassword.value,
               textInputAction: TextInputAction.done,
-              validator: (value) => controller.allowDemoBypass
-                  ? AppValidators.validateRequired('Password', value)
-                  : AppValidators.validatePassword(value),
+              validator: (value) => AppValidators.validatePassword(value),
               onFieldSubmitted: (_) => controller.signIn(),
               suffixIcon: IconButton(
                 onPressed: controller.togglePasswordVisibility,
