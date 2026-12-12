@@ -368,7 +368,7 @@ void main() {
       await tester.tap(find.text('Honeycrisp Apples'));
       await tester.pumpAndSettle();
       expect(find.byType(ProductCustomerPreviewSheet), findsOneWidget);
-      expect(find.text('Cartify Storefront Preview'), findsOneWidget);
+      expect(find.text('OjiKart Storefront Preview'), findsOneWidget);
 
       // Select 1kg variation chip inside preview
       await tester.drag(find.byType(ListView).last, const Offset(0, -450));
@@ -400,7 +400,7 @@ void main() {
         'Basmati Rice',
       );
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Brand Name (Cartify Showcase)'),
+        find.widgetWithText(TextFormField, 'Brand Name (OjiKart Showcase)'),
         'Organic Harvest',
       );
       await tester.ensureVisible(find.text('Variable (Packs)'));

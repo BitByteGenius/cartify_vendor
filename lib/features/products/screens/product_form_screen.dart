@@ -433,8 +433,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       const SizedBox(height: AppSizes.md),
                       AppTextField(
                         controller: _brandNameController,
-                        label: 'Brand Name (Cartify Showcase)',
-                        hint: 'e.g. FarmToBucket Fresh',
+                        label: 'Brand Name (OjiKart Showcase)',
+                        hint: 'e.g. OjiKart Fresh',
                         prefixIcon: Iconsax.verify,
                       ),
                       const SizedBox(height: AppSizes.md),

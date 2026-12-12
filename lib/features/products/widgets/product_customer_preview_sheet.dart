@@ -147,7 +147,7 @@ class _ProductCustomerPreviewSheetState
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
-                    'Cartify Storefront Preview',
+                    'OjiKart Storefront Preview',
                     style: AppTextStyles.title,
                   ),
                 ),

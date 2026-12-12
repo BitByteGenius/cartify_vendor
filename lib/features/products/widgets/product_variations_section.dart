@@ -154,7 +154,7 @@ class ProductVariationsSection extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         const Text(
-          'Define Cartify variant chips (e.g. Pack Size: 500g, 1kg, 2kg) with per-pack MRP, selling price, SKU, and stock.',
+          'Define OjiKart variant chips (e.g. Pack Size: 500g, 1kg, 2kg) with per-pack MRP, selling price, SKU, and stock.',
           style: AppTextStyles.caption,
         ),
         const SizedBox(height: AppSizes.sm),

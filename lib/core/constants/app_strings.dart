@@ -1,8 +1,8 @@
 class AppStrings {
   AppStrings._();
 
-  static const String appName = 'Cartify Vendor';
-  static const String appTagline = 'City Partner Commerce Hub';
+  static const String appName = 'OjiKart Vendor';
+  static const String appTagline = 'Your Everyday Freshness Partner';
 
   // Auth strings
   static const String signInTitle = 'Vendor Portal Sign In';

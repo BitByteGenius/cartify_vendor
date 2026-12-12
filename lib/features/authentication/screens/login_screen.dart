@@ -30,7 +30,7 @@ class LoginScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Enter the Cartify backend API URL (e.g. http://localhost:5000/api/ with USB adb reverse, or your PC LAN IP over Wi-Fi).',
+              'Enter the OjiKart backend API URL (e.g. http://localhost:5000/api/ with USB adb reverse, or your PC LAN IP over Wi-Fi).',
               style: AppTextStyles.caption,
             ),
             const SizedBox(height: AppSizes.sm),

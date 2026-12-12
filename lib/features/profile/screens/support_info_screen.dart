@@ -32,7 +32,7 @@ class SupportInfoScreen extends StatelessWidget {
   factory SupportInfoScreen.privacyPolicy() {
     return const SupportInfoScreen(
       title: 'Privacy Policy',
-      subtitle: 'How Cartify protects vendor business and customer data',
+      subtitle: 'How OjiKart protects vendor business and customer data',
       icon: Iconsax.shield_tick,
       sections: [
         SupportInfoSection(

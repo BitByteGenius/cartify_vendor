@@ -1,11 +1,11 @@
 {
-    "name": "vendor_cartify",
-    "short_name": "vendor_cartify",
+    "name": "OjiKart Vendor",
+    "short_name": "OjiKart Vendor",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "OjiKart Vendor – Your Everyday Freshness Partner",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
