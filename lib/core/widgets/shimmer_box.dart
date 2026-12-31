@@ -16,16 +16,23 @@ class ShimmerBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Shimmer.fromColors(
-      baseColor: AppColors.surfaceSubtle,
-      highlightColor: AppColors.white,
-      child: Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          color: AppColors.surfaceSubtle,
-          borderRadius: BorderRadius.circular(radius),
-        ),
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final box = Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+    if (reduceMotion) {
+      return RepaintBoundary(child: box);
+    }
+    return RepaintBoundary(
+      child: Shimmer.fromColors(
+        baseColor: AppColors.surfaceSubtle,
+        highlightColor: AppColors.white,
+        child: box,
       ),
     );
   }
